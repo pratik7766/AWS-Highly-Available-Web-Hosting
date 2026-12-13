@@ -1,40 +1,56 @@
 # AWS Highly Available Web Hosting
 
-A hands-on AWS mini-project to deploy a web server on EC2 and progressively build a highly available, automatically scaling web application.
+Hands-on cloud infrastructure lab by Pratik Bangadkar | December 2026
 
-## Planned architecture
+**Status:** Implemented and tested; resources decommissioned after testing (reported by author).
 
-Route 53 (optional custom domain) → Application Load Balancer → Target Group → Auto Scaling Group → EC2 web-server instances.
+## Overview
+Deployed a static Apache website on Amazon Linux 2023 in Stockholm (eu-north-1), using a reusable AMI, EC2 Auto Scaling, an Application Load Balancer and Route 53 custom-domain DNS.
 
-Amazon CloudWatch metrics and alarms will be used to observe CPU utilization and scaling activity.
-
-## Repository structure
-
-```text
-.
-├── architecture/       # Architecture diagrams
-├── documentation/      # Setup notes and implementation steps
-├── screenshots/        # Evidence from AWS Console and tests
-├── scripts/            # EC2 web-server installation scripts
-└── website/            # Static website files
+## Architecture
+```mermaid
+flowchart TD
+ U[Browser] -. DNS lookup .-> R[Route 53]
+ U -->|HTTP 80| L[Application Load Balancer]
+ R -. DNS resolution .-> L
+ L --> T[Target Group]
+ subgraph V[VPC - two Availability Zones]
+ subgraph A[Auto Scaling Group]
+ E1[EC2 Apache - AZ A]
+ E2[EC2 Apache - AZ B]
+ end
+ end
+ T --> E1
+ T --> E2
+ S[EBS snapshot] --> M[Custom AMI]
+ M --> LT[Launch Template]
+ LT -. instance configuration .-> A
+ C[CloudWatch target tracking] -. scaling .-> A
 ```
+Logical design: instance count varies with capacity; two instances are illustrative, not a claim of continuous redundancy.
 
-## Implementation roadmap
+## Technologies
+EC2, EBS, AMI, Launch Templates, Elastic Load Balancing, EC2 Auto Scaling, CloudWatch, Route 53, Amazon Linux 2023, Apache HTTP Server, PuTTY, Bash, GitHub.
 
-- [ ] Launch an EC2 instance and configure Apache.
-- [ ] Create a custom website and verify HTTP access.
-- [ ] Create an EBS snapshot and a custom AMI.
-- [ ] Create a Launch Template from the custom AMI.
-- [ ] Configure an Application Load Balancer and Target Group.
-- [ ] Create an Auto Scaling Group and attach the Target Group.
-- [ ] Configure a target-tracking scaling policy.
-- [ ] Optionally connect a domain using Route 53.
-- [ ] Add architecture diagrams, screenshots, and test results.
+## Results
+| Test | Observed result |
+|---|---|
+| Direct EC2 HTTP access | Website displayed |
+| ALB HTTP listener | Forwarded to target group |
+| Target health | 3/3 healthy at captured test |
+| Auto Scaling | Successful alarm-triggered scale-in |
+| Custom domain | Website displayed over HTTP |
 
-## Cost and security notes
+## Documentation
+- [Implementation guide](documentation/project-steps.md)
+- [Project report](documentation/project-report.md)
+- [Architecture and design](architecture/README.md)
+- [Screenshot evidence index](screenshots/README.md)
+- [Cleanup checklist](documentation/cleanup.md)
+- [Apache installation script](scripts/install-webserver.sh)
+- [Website source](website/index.html)
 
-AWS resources may incur charges. Use the AWS Pricing Calculator, monitor billing, and delete resources when finished. Do not commit AWS credentials, private keys, account IDs, or other secrets to this repository.
+## Limitations and lessons
+The target group initially had no registered targets; attaching it to the ASG resolved the issue. Capacity later reached one instance, so continuous multi-AZ redundancy was not established. Scale-out under controlled load, failover, exact CPU threshold and HTTPS were not independently verified. For production, use minimum two instances across AZs, ACM TLS, restricted security groups and monitoring.
 
-## Project status
-
-**Status:** Initial structure created; implementation not yet deployed.
+This is a historical lab, not a live service. Screenshots are historical evidence; review and redact account identifiers, IP addresses and key metadata before public sharing.
